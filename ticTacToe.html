@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Tic-Tac-Toe Visualizer</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #e0eafc 0%, #cfdef3 100%);
+            min-height: 100vh;
+            margin: 0;
+        }
+        .container {
+            max-width: 420px;
+            margin: 48px auto;
+            background: #fff;
+            padding: 32px 28px 24px 28px;
+            border-radius: 16px;
+            box-shadow: 0 4px 24px #b0c4de80;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h2 {
+            margin-bottom: 8px;
+            letter-spacing: 2px;
+            color: #2d3a4b;
+        }
+        .choose {
+            margin-bottom: 18px;
+            display: flex;
+            gap: 18px;
+            align-items: center;
+        }
+        .choose label {
+            font-size: 1.1em;
+            color: #2d3a4b;
+            font-weight: 500;
+        }
+        .choose input[type="radio"] {
+            accent-color: #4f8cff;
+            margin-right: 4px;
+        }
+        .status {
+            margin: 12px 0 8px 0;
+            font-size: 1.15em;
+            color: #3b4a5a;
+            min-height: 28px;
+            text-align: center;
+        }
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 70px);
+            grid-gap: 10px;
+            margin: 18px 0 18px 0;
+        }
+        .cell {
+            width: 70px; height: 70px;
+            font-size: 2.2em;
+            text-align: center;
+            line-height: 70px;
+            background: #f5f8fa;
+            border-radius: 8px;
+            cursor: pointer;
+            user-select: none;
+            box-shadow: 0 2px 6px #b0c4de40;
+            transition: background 0.2s, color 0.2s;
+            color: #2d3a4b;
+            font-weight: 600;
+        }
+        .cell:hover:not(.winner):not(.disabled):empty {
+            background: #e3f0ff;
+        }
+        .cell.winner {
+            background: #b6fcb6;
+            color: #1b5e20;
+        }
+        .cell.disabled {
+            pointer-events: none;
+            opacity: 0.7;
+        }
+        button {
+            padding: 10px 28px;
+            font-size: 1.1em;
+            background: #4f8cff;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 8px;
+            transition: background 0.2s;
+            font-weight: 500;
+            letter-spacing: 1px;
+        }
+        button:hover {
+            background: #2563eb;
+        }
+        @media (max-width: 500px) {
+            .container { max-width: 98vw; padding: 12px 2vw; }
+            .board { grid-template-columns: repeat(3, 22vw); grid-gap: 3vw; }
+            .cell { width: 22vw; height: 22vw; font-size: 2em; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Tic-Tac-Toe</h2>
+        <div class="choose" id="choose-section">
+            <label>
+                <input type="radio" name="player" value="X" checked>
+                Play as <span style="color:#2563eb;font-weight:bold;">X</span>
+            </label>
+            <label>
+                <input type="radio" name="player" value="O">
+                Play as <span style="color:#1b5e20;font-weight:bold;">O</span>
+            </label>
+            <button onclick="startGame()" id="start-btn">Start</button>
+        </div>
+        <div class="status" id="status"></div>
+        <div class="board" id="board"></div>
+        <button onclick="resetGame()" id="reset-btn" style="display:none;">Restart</button>
+    </div>
+    <script>
+        let HUMAN = 'X', COMPUTER = 'O';
+        let board, gameOver, currentPlayer, humanStarts;
+
+        function startGame() {
+            // Get user choice
+            const choice = document.querySelector('input[name="player"]:checked').value;
+            HUMAN = choice;
+            COMPUTER = (choice === 'X') ? 'O' : 'X';
+            humanStarts = (HUMAN === 'X');
+            document.getElementById('choose-section').style.display = 'none';
+            // FIX: Remove pointerEvents/opacity control here, let render() handle it
+            document.getElementById('reset-btn').style.display = '';
+            initBoard();
+            if (!humanStarts) {
+                setStatus("Computer's turn (" + COMPUTER + ")");
+                setTimeout(computerMove, 600);
+            } else {
+                setStatus("Your turn (" + HUMAN + ")");
+            }
+        }
+
+        function initBoard() {
+            board = Array(3).fill().map(() => Array(3).fill(''));
+            gameOver = false;
+            currentPlayer = humanStarts ? HUMAN : COMPUTER;
+            render();
+        }
+
+        function render() {
+            const boardDiv = document.getElementById('board');
+            boardDiv.innerHTML = '';
+            // FIX: Enable board interaction only if game is not over
+            if (gameOver) {
+                boardDiv.style.pointerEvents = 'none';
+                boardDiv.style.opacity = '0.6';
+            } else {
+                boardDiv.style.pointerEvents = 'auto';
+                boardDiv.style.opacity = '1';
+            }
+            for (let i = 0; i < 3; ++i) {
+                for (let j = 0; j < 3; ++j) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell' + (gameOver ? ' disabled' : '');
+                    cell.textContent = board[i][j];
+                    if (!gameOver && !board[i][j] && currentPlayer === HUMAN) {
+                        cell.onclick = () => handleMove(i, j);
+                    }
+                    boardDiv.appendChild(cell);
+                }
+            }
+        }
+
+        function setStatus(msg) {
+            document.getElementById('status').textContent = msg;
+        }
+
+        function handleMove(i, j) {
+            if (gameOver || board[i][j] || currentPlayer !== HUMAN) return;
+            board[i][j] = HUMAN;
+            let winCells = checkWinner(HUMAN);
+            if (winCells) {
+                setStatus("You win!");
+                gameOver = true;
+                render();
+                highlightWinner(winCells);
+                return;
+            }
+            if (isDraw()) {
+                setStatus("It's a draw!");
+                gameOver = true;
+                render();
+                return;
+            }
+            currentPlayer = COMPUTER;
+            render();
+            setStatus("Computer's turn (" + COMPUTER + ")");
+            setTimeout(computerMove, 500);
+        }
+
+        function computerMove() {
+            if (gameOver) return;
+            let move = bestMove();
+            if (move) {
+                board[move[0]][move[1]] = COMPUTER;
+                let winCells = checkWinner(COMPUTER);
+                if (winCells) {
+                    setStatus("Computer wins!");
+                    gameOver = true;
+                    render();
+                    highlightWinner(winCells);
+                    return;
+                }
+                if (isDraw()) {
+                    setStatus("It's a draw!");
+                    gameOver = true;
+                    render();
+                    return;
+                }
+                currentPlayer = HUMAN;
+                render();
+                setStatus("Your turn (" + HUMAN + ")");
+            }
+        }
+
+        function isDraw() {
+            return board.flat().every(cell => cell);
+        }
+
+        function checkWinner(player) {
+            // Rows, columns, diagonals
+            for (let i = 0; i < 3; ++i)
+                if (board[i][0] === player && board[i][1] === player && board[i][2] === player)
+                    return [[i,0],[i,1],[i,2]];
+            for (let j = 0; j < 3; ++j)
+                if (board[0][j] === player && board[1][j] === player && board[2][j] === player)
+                    return [[0,j],[1,j],[2,j]];
+            if (board[0][0] === player && board[1][1] === player && board[2][2] === player)
+                return [[0,0],[1,1],[2,2]];
+            if (board[0][2] === player && board[1][1] === player && board[2][0] === player)
+                return [[0,2],[1,1],[2,0]];
+            return false;
+        }
+
+        function highlightWinner(winCells) {
+            const boardDiv = document.getElementById('board');
+            for (let idx = 0; idx < 9; ++idx) {
+                let i = Math.floor(idx / 3), j = idx % 3;
+                if (winCells.some(([wi, wj]) => wi === i && wj === j)) {
+                    boardDiv.children[idx].classList.add('winner');
+                }
+            }
+        }
+
+        function bestMove() {
+            // Minimax for computer
+            let bestScore = -Infinity, move = null;
+            for (let i = 0; i < 3; ++i) {
+                for (let j = 0; j < 3; ++j) {
+                    if (!board[i][j]) {
+                        board[i][j] = COMPUTER;
+                        let score = minimax(board, 0, false);
+                        board[i][j] = '';
+                        if (score > bestScore) {
+                            bestScore = score;
+                            move = [i, j];
+                        }
+                    }
+                }
+            }
+            return move;
+        }
+
+        function minimax(bd, depth, isMax) {
+            let winComp = checkWinner(COMPUTER);
+            let winHuman = checkWinner(HUMAN);
+            if (winComp) return 10 - depth;
+            if (winHuman) return depth - 10;
+            if (bd.flat().every(cell => cell)) return 0;
+            if (isMax) {
+                let best = -Infinity;
+                for (let i = 0; i < 3; ++i)
+                    for (let j = 0; j < 3; ++j)
+                        if (!bd[i][j]) {
+                            bd[i][j] = COMPUTER;
+                            best = Math.max(best, minimax(bd, depth + 1, false));
+                            bd[i][j] = '';
+                        }
+                return best;
+            } else {
+                let best = Infinity;
+                for (let i = 0; i < 3; ++i)
+                    for (let j = 0; j < 3; ++j)
+                        if (!bd[i][j]) {
+                            bd[i][j] = HUMAN;
+                            best = Math.min(best, minimax(bd, depth + 1, true));
+                            bd[i][j] = '';
+                        }
+                return best;
+            }
+        }
+
+        function resetGame() {
+            document.getElementById('choose-section').style.display = '';
+            // FIX: Let render() handle pointerEvents/opacity, just clear board
+            document.getElementById('reset-btn').style.display = 'none';
+            setStatus('');
+            const boardDiv = document.getElementById('board');
+            boardDiv.innerHTML = '';
+        }
+
+        // On load, show only the choose section
+        window.onload = function() {
+            resetGame();
+        };
+    </script>
+</body>
+</html>
